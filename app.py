@@ -6,9 +6,24 @@ from nltk.corpus import stopwords
 from nltk.stem.porter import PorterStemmer
 import os
 
-nltk.download('punkt')
-nltk.download('stopwords')
+# --------------------------
+# Ensure NLTK data exists
+# --------------------------
+nltk_data_dir = os.path.join(os.path.dirname(__file__), "nltk_data")
+os.makedirs(nltk_data_dir, exist_ok=True)
 
+for resource in ['punkt', 'stopwords']:
+    try:
+        nltk.data.find(f'tokenizers/{resource}' if resource=='punkt' else f'corpora/{resource}')
+    except LookupError:
+        nltk.download(resource, download_dir=nltk_data_dir)
+
+# Tell NLTK to look into local directory
+nltk.data.path.append(nltk_data_dir)
+
+# --------------------------
+# Text Preprocessing
+# --------------------------
 ps = PorterStemmer()
 
 def transform_text(text):
@@ -26,9 +41,8 @@ def transform_text(text):
 
     return " ".join(y)
 
-
 # --------------------------
-# Load model using safe path
+# Load model
 # --------------------------
 current_dir = os.path.dirname(os.path.abspath(__file__))
 vectorizer_path = os.path.join(current_dir, "vectorizer.pkl")
@@ -36,7 +50,6 @@ model_path = os.path.join(current_dir, "model.pkl")
 
 tfidf = pickle.load(open(vectorizer_path, 'rb'))
 model = pickle.load(open(model_path, 'rb'))
-
 
 # --------------------------
 # Streamlit UI
@@ -60,4 +73,3 @@ if st.button("Predict"):
             st.error("🚨 Spam Message Detected!")
         else:
             st.success("✔ This is a Safe Message.")
- 
