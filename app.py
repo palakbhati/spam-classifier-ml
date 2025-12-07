@@ -7,28 +7,30 @@ from nltk.stem.porter import PorterStemmer
 import os
 
 # --------------------------
-# Ensure NLTK data exists
+# Setup NLTK for Render
 # --------------------------
+# Create a local nltk_data folder
 nltk_data_dir = os.path.join(os.path.dirname(__file__), "nltk_data")
 os.makedirs(nltk_data_dir, exist_ok=True)
 
+# Tell NLTK to look here
+nltk.data.path.append(nltk_data_dir)
+
+# Download required resources if not present
 for resource in ['punkt', 'stopwords']:
     try:
         nltk.data.find(f'tokenizers/{resource}' if resource=='punkt' else f'corpora/{resource}')
     except LookupError:
         nltk.download(resource, download_dir=nltk_data_dir)
 
-# Tell NLTK to look into local directory
-nltk.data.path.append(nltk_data_dir)
-
 # --------------------------
-# Text Preprocessing
+# Text preprocessing
 # --------------------------
 ps = PorterStemmer()
 
 def transform_text(text):
     text = text.lower()
-    text = nltk.word_tokenize(text)
+    text = nltk.word_tokenize(text)  # Correct 'punkt' used here
 
     # Remove non-alphanumeric
     y = [i for i in text if i.isalnum()]
@@ -42,14 +44,17 @@ def transform_text(text):
     return " ".join(y)
 
 # --------------------------
-# Load model
+# Load model and vectorizer
 # --------------------------
 current_dir = os.path.dirname(os.path.abspath(__file__))
 vectorizer_path = os.path.join(current_dir, "vectorizer.pkl")
 model_path = os.path.join(current_dir, "model.pkl")
 
-tfidf = pickle.load(open(vectorizer_path, 'rb'))
-model = pickle.load(open(model_path, 'rb'))
+with open(vectorizer_path, 'rb') as f:
+    tfidf = pickle.load(f)
+
+with open(model_path, 'rb') as f:
+    model = pickle.load(f)
 
 # --------------------------
 # Streamlit UI
