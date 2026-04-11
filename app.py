@@ -5,32 +5,25 @@ import nltk
 from nltk.corpus import stopwords
 from nltk.stem.porter import PorterStemmer
 import os
+import ssl
 
-# --------------------------
-# Setup NLTK for Render
-# --------------------------
-# Create a local nltk_data folder
-nltk_data_dir = os.path.join(os.path.dirname(__file__), "nltk_data")
-os.makedirs(nltk_data_dir, exist_ok=True)
 
-# Tell NLTK to look here
-nltk.data.path.append(nltk_data_dir)
+try:
+    _create_unverified_https_context = ssl._create_unverified_context
+    ssl._create_default_https_context = _create_unverified_https_context
+except:
+    pass
 
-# Download required resources if not present
-for resource in ['punkt', 'stopwords']:
-    try:
-        nltk.data.find(f'tokenizers/{resource}' if resource=='punkt' else f'corpora/{resource}')
-    except LookupError:
-        nltk.download(resource, download_dir=nltk_data_dir)
 
-# --------------------------
-# Text preprocessing
-# --------------------------
+nltk.download('punkt')
+nltk.download('stopwords')
+
+
 ps = PorterStemmer()
 
 def transform_text(text):
     text = text.lower()
-    text = nltk.word_tokenize(text)  # Correct 'punkt' used here
+    text = nltk.word_tokenize(text)
 
     # Remove non-alphanumeric
     y = [i for i in text if i.isalnum()]
@@ -44,17 +37,24 @@ def transform_text(text):
     return " ".join(y)
 
 # --------------------------
-# Load model and vectorizer
+# Load model and vectorizer safely
 # --------------------------
-current_dir = os.path.dirname(os.path.abspath(__file__))
-vectorizer_path = os.path.join(current_dir, "vectorizer.pkl")
-model_path = os.path.join(current_dir, "model.pkl")
+@st.cache_resource
+def load_model():
+    current_dir = os.path.dirname(os.path.abspath(__file__))
+    
+    vectorizer_path = os.path.join(current_dir, "vectorizer.pkl")
+    model_path = os.path.join(current_dir, "model.pkl")
 
-with open(vectorizer_path, 'rb') as f:
-    tfidf = pickle.load(f)
+    with open(vectorizer_path, 'rb') as f:
+        tfidf = pickle.load(f)
 
-with open(model_path, 'rb') as f:
-    model = pickle.load(f)
+    with open(model_path, 'rb') as f:
+        model = pickle.load(f)
+
+    return tfidf, model
+
+tfidf, model = load_model()
 
 # --------------------------
 # Streamlit UI
@@ -67,14 +67,21 @@ if st.button("Predict"):
     if input_sms.strip() == "":
         st.warning("Please enter a message!")
     else:
-        # 1. Preprocess
-        transformed_sms = transform_text(input_sms)
-        # 2. Vectorize
-        vector_input = tfidf.transform([transformed_sms]).toarray()
-        # 3. Predict
-        result = model.predict(vector_input)[0]
-        # 4. Display result
-        if result == 1:
-            st.error("🚨 Spam Message Detected!")
-        else:
-            st.success("✔ This is a Safe Message.")
+        try:
+            # 1. Preprocess
+            transformed_sms = transform_text(input_sms)
+
+            # 2. Vectorize
+            vector_input = tfidf.transform([transformed_sms]).toarray()
+
+            # 3. Predict
+            result = model.predict(vector_input)[0]
+
+            # 4. Display result
+            if result == 1:
+                st.error("🚨 Spam Message Detected!")
+            else:
+                st.success("✔ This is a Safe Message.")
+
+        except Exception as e:
+            st.error(f"Error: {e}")
