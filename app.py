@@ -1,43 +1,49 @@
 import streamlit as st
 import pickle
 import string
-import nltk
+import os
 from nltk.corpus import stopwords
 from nltk.stem.porter import PorterStemmer
-import os
+import nltk
 import ssl
 
-
+# --------------------------
+# Fix SSL (for Render)
+# --------------------------
 try:
     _create_unverified_https_context = ssl._create_unverified_context
     ssl._create_default_https_context = _create_unverified_https_context
 except:
     pass
 
-
-nltk.download('punkt')
+# Download only stopwords (lightweight)
 nltk.download('stopwords')
 
-
+# --------------------------
+# Text preprocessing
+# --------------------------
 ps = PorterStemmer()
+stop_words = set(stopwords.words('english'))
 
 def transform_text(text):
     text = text.lower()
-    text = nltk.word_tokenize(text)
+
+    # ✅ Use simple split instead of nltk tokenizer (IMPORTANT FIX)
+    words = text.split()
 
     # Remove non-alphanumeric
-    y = [i for i in text if i.isalnum()]
+    words = [i for i in words if i.isalnum()]
 
     # Remove stopwords & punctuation
-    y = [i for i in y if i not in stopwords.words('english') and i not in string.punctuation]
+    words = [i for i in words if i not in stop_words and i not in string.punctuation]
 
     # Stemming
-    y = [ps.stem(i) for i in y]
+    words = [ps.stem(i) for i in words]
 
-    return " ".join(y)
+    return " ".join(words)
 
 # --------------------------
-# Load model and vectorizer safely
+# Load model and vectorizer
 # --------------------------
 @st.cache_resource
 def load_model():
@@ -68,16 +74,16 @@ if st.button("Predict"):
         st.warning("Please enter a message!")
     else:
         try:
-            # 1. Preprocess
+            # Preprocess
             transformed_sms = transform_text(input_sms)
 
-            # 2. Vectorize
+            # Vectorize
             vector_input = tfidf.transform([transformed_sms]).toarray()
 
-            # 3. Predict
+            # Predict
             result = model.predict(vector_input)[0]
 
-            # 4. Display result
+            # Display result
             if result == 1:
                 st.error("🚨 Spam Message Detected!")
             else:
